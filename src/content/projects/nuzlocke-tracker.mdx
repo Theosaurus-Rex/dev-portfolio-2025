@@ -6,7 +6,7 @@ order: 1
 status: In progress
 role: Design and build, solo
 timeline: September 2026 – now
-tools: [Claude Design, React, TypeScript, Tailwind, shadcn/ui, TanStack Query, DexieJS, dnd-kit, Vitest, PokéAPI]
+tools: [Claude Design, React, TypeScript, Tailwind, shadcn/ui, TanStack Query, DexieJS, dnd-kit, Vitest, Playwright, axe, PokéAPI]
 githubUrl: https://github.com/Theosaurus-Rex/nuzlocke-tracker
 liveUrl: https://nuzlockeruntracker.netlify.app
 image: ../../assets/images/projects/nuzlocke/built-hero.png
@@ -46,6 +46,8 @@ import detailBoxesList from '@/assets/images/projects/nuzlocke/detail-boxes-list
 import detailLogAttempt from '@/assets/images/projects/nuzlocke/detail-log-attempt.png';
 import detailEvolve from '@/assets/images/projects/nuzlocke/detail-evolve.png';
 import detailSettings from '@/assets/images/projects/nuzlocke/detail-settings.png';
+import detailNewRun from '@/assets/images/projects/nuzlocke/detail-new-run.png';
+import detailLogDeath from '@/assets/images/projects/nuzlocke/detail-log-death.png';
 
 <ProcessStrip
   steps={[
@@ -55,6 +57,7 @@ import detailSettings from '@/assets/images/projects/nuzlocke/detail-settings.pn
     { label: 'Hi-fi', href: '#hi-fi' },
     { label: 'Build', href: '#design-to-code' },
     { label: 'As built', href: '#as-built' },
+    { label: 'Every game', href: '#every-game' },
     { label: 'Re-sync', href: '#closing-the-loop' },
   ]}
 />
@@ -63,7 +66,7 @@ import detailSettings from '@/assets/images/projects/nuzlocke/detail-settings.pn
 
 A Nuzlocke is a challenge run of a Pokémon game with rules you set yourself. You can only catch the first Pokémon you meet on each route. You nickname everything you catch. If a mon faints, it's dead, and it goes in the graveyard. The rules are simple, but keeping track of them over a thirty-hour run isn't.
 
-I'm building this for my own runs. I wanted something I could keep building and customising over time, with randomised runs, romhacks and challenge variants like Soul Link Nuzlockes on the list for later. Those are all future plans. The first version does one game, HeartGold, and does it well.
+I'm building this for my own runs. I wanted something I could keep building and customising over time, with randomised runs, romhacks and challenge variants like Soul Link Nuzlockes on the list for later. The first version did one game, HeartGold, and did it well. It now covers 34, from Red and Blue to Scarlet and Violet.
 
 ## Two Ways to Play
 
@@ -151,6 +154,8 @@ I didn't eyeball the palette, borders and shadows off a screenshot. I measured t
 
 I audited the screens before adding any shared components, and started with only the ones that kept coming up: `Typography`, `Surface` and `ScreenHeader`. A lint rule bans raw headings, paragraphs and one-off text sizes in the app. I'd rather the components hold the styling. It's also much easier to spot a raw tag in review than a class string that has drifted from all the others. The audit also showed spacing wasn't consistent yet, so that's next on the list to tidy up.
 
+Later I did the same for buttons. Some screens had drifted into hand-styled buttons that nearly matched the system but not quite. Now every action button picks a shared variant, and lint bans raw `<button>` tags and restyled ones. Things you click that aren't drawn as buttons, like a whole row or a box slot, use a small `Pressable` component that carries the focus ring.
+
 <CodeFile name="eslint.config.js">
 
 ```js
@@ -204,9 +209,9 @@ Claude writes a lot of the code, and I review every pull request by running it m
 - **Sorting and filtering.** The first version had a separate sort dropdown and a filter menu. Now you sort by clicking a column header, which is the pattern people already know, and the status chips at the top of the list double as filters.
 - **Row actions.** The whole row is the tap target for logging an encounter or opening a mon, with one icon button at the end to reset it. That's far easier to hit on a phone than a row of small buttons.
 
-<Figure width="text" src={detailBonusShiny} alt="The top of the built routes screen. An Add bonus shiny button sits next to Add route, above a search box and the counter chips: 5 caught, 2 missed, 1 fainted and 7 pending." caption="One bonus shiny button for the whole run, and counter chips that double as filters." />
+<Figure width="text" src={detailBonusShiny} alt="The top of the built routes screen. Add bonus shiny and Add route buttons, a search box, and counter chips for 39 caught, 4 missed, 6 fainted and 44 pending, with 51 of 95 routes done." caption="One bonus shiny button for the whole run, and counter chips that double as filters." />
 
-<Figure width="text" src={detailBoxesList} alt="The boxes list view, a table of stored mons with sortable column headers for name, species, level, nature, ability, item and where each was caught." caption="Sorting by column header, not a separate dropdown." />
+<Figure width="text" src={detailBoxesList} alt="The boxes list view, a table of stored mons with column headers for name, species, level, gender, nature, ability, held item and where each was caught." caption="Sorting by column header, not a separate dropdown." />
 
 ### Flexible, not "valid"
 
@@ -227,6 +232,8 @@ Leaving the data open ended up making the code a lot simpler.
 ### Tested on purpose
 
 Logic and components are covered by automated tests. Every time I add a guarantee, I break the code on purpose to watch its test fail, because a passing test that can't fail proves nothing. In dev, a button loads a sample run with every case I care about, like shinies, deaths and very long names, and I test each change with a mouse and with only the keyboard.
+
+Unit tests can't tell you a run survives a reload, so the most important flows also run in a real browser with Playwright on every pull request. A death has to reach the graveyard, a drag between the party and boxes has to persist, and an exported run has to import into a fresh browser. The same suite runs axe over every screen and dialog. The first run found two contrast failures: grey text on the yellow active tab, and white text on green. Both now use ink.
 
 One bug got through anyway: Pokémon with punctuation in their names, like Sirfetch'd, didn't show up properly, and the move search had the same problem. PokéAPI's names don't match how players see or type them. I fixed the whole set with a mapping of special cases, then added them to the tests and the sample run so they can't come back.
 
@@ -251,13 +258,14 @@ export const speciesDisplayNames = {
 
 The tracker is local-first. There's no account and no server, and your run stays on your device. The catch is that iOS Safari can clear a site's storage after seven days without a visit. For a permadeath tracker, losing a thirty-route run that way would be the one unforgivable bug, so JSON export and import was built in from the start as the backup.
 
-<Figure width="text" src={detailSettings} alt="The Settings screen. Storage persistence reads persisted, with an Export data button for a JSON backup and an Import section to choose a file." caption="Backups live in Settings: export the whole run as JSON, and import it on any device." />
+<Figure width="text" src={detailSettings} alt="The Settings screen, with storage persistence status, an Export data button for a JSON backup, and an Import section to restore from a file." caption="Backups live in Settings: export the whole run as JSON, and import it on any device." />
 
 All storage goes through one adapter, and a lint rule stops anything else touching the database directly. When the app moves to a native mobile build with SQLite, only that one layer has to change.
 
 <Callout colour="blue" title="Accessibility">
   <p>Anything that uses colour also says what it means in words. Status chips and type badges always carry their label, so colourblind users aren't relying on colour alone.</p>
   <p>Every picker works fully by keyboard, and so does drag and drop for the party and boxes. Row buttons have names like "Open Route 29" so screen reader users know which row they're on.</p>
+  <p>Every screen and dialog is checked with axe in a real browser on each pull request, and the app respects your reduced motion setting.</p>
   <p>Keyboard use matters for everyone here: fast data entry gets players back to the game they're actually playing.</p>
 </Callout>
 
@@ -267,36 +275,82 @@ The core screens are built: routes, party, boxes, the graveyard and gyms.
 
 <DeviceCompare
   desktop={builtRoutes}
-  desktopAlt="The built desktop routes screen. Add bonus shiny and Add route buttons, a search box, counter chips that filter the list, and a table of routes with sprites, type badges, levels, status chips and a reset button on each row. Untouched routes are tinted yellow."
+  desktopAlt="The built desktop routes screen. Add bonus shiny and Add route buttons, a search box, counter chips that filter the list, and a table of routes with sprites, type badges, levels, status chips and a reset button on each row."
   mobile={builtRoutesMobile}
-  mobileAlt="The built phone routes screen. A run bar with the run switcher and rule chips, then route cards with sprites, type and status chips, and a six-tab bar at the bottom."
+  mobileAlt="The built phone routes screen. A run bar with the run switcher and rule chips, Shiny and Route buttons, search and counter chips, then route cards with sprites, type and status chips."
   caption="Routes, the screen you use most. Counter chips filter the list, and untouched routes stay tinted until they're logged."
 />
 
 <FigureGrid cols={2}>
-  <Figure width="text" src={builtParty} alt="The built party screen. Four cards with sprites overhanging their top edges, type chips, moves shown with type-coloured dots, held items and abilities. One card has an OVER CAP L25 tab, and two dashed slots read empty, add from box." caption="Party: drag to reorder, with the level cap always in view." />
-  <Figure width="text" src={builtBoxes} alt="The built boxes screen in grid view. Box 1 and Box 2 tabs, a 30-slot grid of sprites, and a tilted card being dragged towards a yellow dashed drop slot." caption="Boxes: 30 slots each, with drag and drop between slots." />
-  <Figure width="text" src={builtGraveyard} alt="The built graveyard screen. A vertical timeline of routes, with red-shadowed death cards beside the routes where each mon died. One card is expanded to show when it was caught and logged, notes and an Edit button." caption="Graveyard: every death on a timeline by route." />
-  <Figure width="text" src={builtGyms} alt="The built gyms and Elite Four screen. Badge sprites, level caps, losses and status for each fight, grouped into Johto and Elite Four. Cleared fights have an Undo button, and the next gym is tinted yellow with a Log chip." caption="Gyms & E4: badges, the next level cap, and who was lost to each leader." />
+  <Figure width="text" src={builtParty} alt="The built party screen. Four cards with sprites overhanging their top edges, type chips, moves shown with type-coloured dots, held items and abilities. The header shows 4 of 6 with a CAP L19 chip and a Level party to cap button, and two dashed slots read empty, add from box." caption="Party: drag to reorder, with the level cap and Level party to cap always in view." />
+  <Figure width="text" src={builtBoxes} alt="The built boxes screen in grid view. The party row above with four sprites and two empty slots, then Box 1 and Box 2 tabs and a full 30-slot grid of sprites." caption="Boxes: 30 slots each, with drag and drop between slots and the party." />
+  <Figure width="text" src={builtGraveyard} alt="The built graveyard screen. A vertical timeline of routes, with red-shadowed death cards beside the routes where each mon died, each tagged trainer, wild, status or other, with the cause in red." caption="Graveyard: every death on a timeline by route, tagged with what killed it." />
+  <Figure width="text" src={builtGyms} alt="The built gyms and Elite Four screen. Badge sprites, levels, losses and status for each fight, including rival battles, grouped into Johto, Elite Four and Kanto. Chips read 2 of 16 badges and CAP L19. Cleared fights have an Undo button, and the next fight is tinted yellow with a Log chip." caption="Gyms & E4: badges, the next level cap, and who was lost to each leader." />
 </FigureGrid>
 
+Since then, most new features have been about saving taps mid-run:
+
+- **Level party to cap.** After a gym, one button brings the whole party up to the new level cap, instead of editing each level by hand. The cap sits next to the party count as a chip, so you can see what you're levelling to.
+- **A fight as the cause of death.** The trainer field in the death dialog lists the run's fights in order, so a loss links to the fight it happened in. You can still type any other trainer's name.
+- **Drag between the party and boxes**, not just within them, or move a mon straight into a chosen slot.
+- **Type to pick.** Natures and games filter as you type, and species and moves match any word in their name, so "mime" finds Mr. Mime.
+
+<Figure width="text" src={detailLogDeath} alt="The Log a death dialog. Who died is Ember the Cyndaquil. Lost to has species, level and move fields. What killed it is set to Trainer, and a Trainer dropdown sits beside it, set to Other trainer, with an optional trainer name field below." caption="The trainer field lists the run's fights, with Other trainer for anyone else." />
+
 <Figure src={builtPhones} alt="Five phone screens side by side on a dark background: routes, party, boxes, graveyard, and gyms and Elite Four. Each has the run bar at the top and the six-tab bar at the bottom." caption="The same app on a phone. Every screen works at 340px, and six tabs replace the sidebar." />
+
+## Every Game
+
+The brief said one game, done well. Once HeartGold felt solid, the next question was how much work a second game would be. I wanted the answer to be "just the data", so I refactored before adding any.
+
+A game is now a folder of data: its routes in order, its gyms and bosses with their teams, and a table of level caps. Adding one means that folder, one entry in a registry, and one id. The registry is typed so that a missing entry fails the build, and nothing else in the app names a game. The shared tests run over every game, so a new one gets them for free.
+
+SoulSilver came first, because it shares HeartGold's routes and bosses. The rest followed one pull request at a time, and within ten days the tracker covered 34 games, up to Scarlet and Violet. That's also the groundwork for romhacks, which are the same shape written by hand.
+
+<Figure width="text" src={detailNewRun} alt="The New run screen. Fields for run name, game (set to Red), randomiser options and a custom clause, and a rules column with dupes clause, gift clause, no gifts, nicknames required, level caps by badge, set mode and hardcore." caption="Starting a run: games in release order, with type to filter, then the rules." />
+
+The data was the easy part. The interesting problems were where games don't agree with each other:
+
+- **Older games have fewer fields.** Red and Blue have no natures, abilities, held items, gender or shinies. Each game's generation decides which fields the dialogs show, so a Gen 1 run never asks for an ability it can't have.
+- **Level caps follow badges held, not each gym's ace.** In HeartGold you can do the Kanto gyms in any order, and the source table I used lists them in town order, so the cap went up and down. Sorting caps by badge count means doing gyms out of order never lowers your cap.
+- **Scarlet and Violet have three story paths.** Gyms, Titans and Team Star run in parallel, so each path tracks its own cap, and the party is checked against the highest one.
+- **Some routes have no wild encounters.** A route where every mon is a gift, trade or static encounter is marked and left out of the totals, so the run doesn't look unfinished. A gift clause rule lets you log a gift as a bonus without using up the route.
+- **Species are plain strings.** The compiler can't catch a typo in a boss's team, so a script checks every species name against PokéAPI. When I find a wrong value, I fix it in the data file with a comment saying why. FireRed's Giovanni, for example, ended up with a Rhyhorn where his ace should be a Rhydon.
+
+<CodeFile name="src/game/data/sv/level-caps.ts">
+
+```ts
+export const levelCaps: LevelCapMilestone[] = [
+  { cap: 15, until: { badges: 1 }, path: "Gyms" },
+  { cap: 17, until: { badges: 2 }, path: "Gyms" },
+  // …
+  { cap: 16, until: { fight: "boss-klawf" }, path: "Titans" },
+  // …
+  { cap: 21, until: { fight: "boss-giacomo" }, path: "Team Star" },
+  // …
+  { cap: 67, until: { fight: "boss-ai-sada-turo" } }, // once every path is done
+];
+```
+
+</CodeFile>
 
 ## Closing the Loop
 
 Once most screens were built, I synced the design file back to match the app. Building a feature for real shows edge cases and usability problems that a visual prototype can't, and the code had moved on. Keeping both up to date also stops AI agents drifting from the design, and the sync caught visual bugs too, like text wrapping in odd places.
 
+In December I synced it again, this time with every screen and dialog on both desktop and phone. I also widened the desktop frames to 1280px so the tables fit without squashing.
+
 So it works as a loop. I try things in whichever medium suits the problem, then bring both back in line. The frames still win most of the time, because it's quicker for me to tweak things visually and let that guide the code. The exception is when something built exactly to the design feels bad to use. Then I work it out in code, where I can try it for real in a browser and with a keyboard, and feed the result back into the design.
 
 <FigureGrid cols={2}>
   <Figure width="text" src={hifiRoutes} alt="The original hi-fi routes table, with a Filter button, a pinned Sprout Tower row and status chips." caption="Before: the routes screen as first designed." />
-  <Figure width="text" src={builtRoutes} alt="The re-synced routes table, with Add bonus shiny, a search box, type badges for dual types and a reset button on each row." caption="After: re-synced from the build, with search, bonus shinies and per-row reset." />
+  <Figure width="text" src={builtRoutes} alt="The re-synced routes table, with Add bonus shiny, a search box, counter chips, type badges for dual types and a reset button on each row." caption="After: re-synced from the build, with search, bonus shinies and per-row reset." />
 </FigureGrid>
 
 ## What's Next
 
-- **Polish.** Empty states, motion and press states, reduced-motion support, and a proper spacing scale.
+- **Polish.** Empty states, motion and press states, and a proper spacing scale.
 - **Trainer sprites** for the gyms and fights.
 - **An installable mobile app** via Capacitor, swapping in native SQLite behind the storage adapter.
-- **Romhacks, more randomiser support and Soul Link runs.** That's why I built this myself in the first place. For Soul Link, each player tracks on their own device for now, which is what most players already do. Later, opt-in syncing could let you log one encounter for both games at once, with local-first staying the default.
+- **Romhacks, more randomiser support and Soul Link runs.** That's why I built this myself in the first place. Now that a game is just data, a romhack is a folder written by hand. For Soul Link, each player tracks on their own device for now, which is what most players already do. Later, opt-in syncing could let you log one encounter for both games at once, with local-first staying the default.
 - Maybe, one day, those pixel-art form inputs from the moodboard.

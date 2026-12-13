@@ -11,7 +11,7 @@ interface Props {
 }
 
 const { project, index } = Astro.props;
-const { name, description, image, imageAlt, githubUrl, liveUrl, postUrl, caseStudy, status, tools } =
+const { name, description, image, imageAlt, githubUrl, liveUrl, docsUrl, postUrl, caseStudy, status, tools } =
   project.data;
 
 const colours = ['blue', 'pink', 'orange', 'purple', 'lime'] as const;
@@ -106,6 +106,11 @@ const coverLinkClass =
         {liveUrl && (
           <ButtonLink href={liveUrl} colour="white" external>
             View Live
+          </ButtonLink>
+        )}
+        {docsUrl && (
+          <ButtonLink href={docsUrl} colour="white" external>
+            View Docs
           </ButtonLink>
         )}
         <ButtonLink href={githubUrl} colour="white" external>
